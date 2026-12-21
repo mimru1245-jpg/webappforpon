@@ -24,7 +24,7 @@
       radial-gradient(120% 90% at 15% 0%, rgba(42,171,238,.22), transparent 55%),
       radial-gradient(110% 80% at 100% 100%, rgba(34,158,217,.18), transparent 55%),
       #0e1621;
-    opacity: 0; transition: opacity .2s ease;
+    opacity: 0; transition: opacity .15s ease;
   }
   #tgapp.show { opacity: 1; }
 
@@ -34,9 +34,9 @@
     border: 1px solid rgba(255,255,255,.08);
     border-radius: 24px; overflow: hidden;
     box-shadow: 0 24px 60px rgba(0,0,0,.45);
-    animation: tgaUp .35s cubic-bezier(.16,1,.3,1) both;
+    animation: tgaUp .28s cubic-bezier(.16,1,.3,1) both;
   }
-  @keyframes tgaUp { from {opacity:0; transform: translateY(14px) scale(.98);} to {opacity:1; transform:none;} }
+  @keyframes tgaUp { from {opacity:0; transform: translateY(12px) scale(.98);} to {opacity:1; transform:none;} }
 
   .tga-thumb { position: relative; width: 100%; aspect-ratio: 16/9; background:#17212b; overflow: hidden; }
   .tga-thumb img { width:100%; height:100%; object-fit:cover; display:block; opacity:0; transition:opacity .25s ease; }
@@ -49,7 +49,7 @@
     background:rgba(0,0,0,.75); color:#fff; font-size:12px; font-weight:600; display:none; }
 
   .tga-body { padding:18px 20px 20px; text-align:center; }
-  .tga-title { font-size:17px; font-weight:700; margin:0 0 4px;
+  .tga-title { font-size:17px; font-weight:700; margin:0 0 4px; min-height:22px;
     display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .tga-sub { font-size:13px; color:#8a9aa9; margin:0 0 16px; }
   .tga-sub b { color:#2AABEE; font-weight:600; }
@@ -61,7 +61,6 @@
     display:flex; align-items:center; justify-content:center; gap:10px;
     transition: transform .12s ease; }
   .tga-btn:active { transform: scale(.97); }
-  .tga-btn:disabled { filter: grayscale(.45) brightness(.85); cursor: default; }
   .tga-btn svg { width:20px; height:20px; fill:#fff; }
 
   .tga-link-box {
@@ -111,14 +110,14 @@
   }
 
   var PLANE = '<svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>';
-  var botUrl = 'https://t.me/' + TARGET_BOT + '?start=' + encodeURIComponent(startParam);
+  var botUrl = 'https://t.me/' + TARGET_BOT + (startParam ? '?start=' + encodeURIComponent(startParam) : '');
 
   if (tg) {
     tg.ready();
     try { tg.expand(); } catch (e) {}
     try { tg.setHeaderColor && tg.setHeaderColor('#0e1621'); } catch (e) {}
     try { tg.setBackgroundColor && tg.setBackgroundColor('#0e1621'); } catch (e) {}
-    try { tg.enableClosingConfirmation && tg.disableClosingConfirmation && tg.disableClosingConfirmation(); } catch (e) {}
+    try { tg.disableClosingConfirmation && tg.disableClosingConfirmation(); } catch (e) {}
   }
 
   function closeMiniAppNow() {
@@ -130,7 +129,6 @@
     if (document.hidden) {
       wasBackgrounded = true;
     } else if (wasBackgrounded && closeScheduled) {
-      // User returned after opening the bot: dismiss the Mini App permanently
       closeMiniAppNow();
     }
   });
@@ -188,26 +186,25 @@
     });
   }
 
-  if (!startParam) {
-    card.innerHTML = '<div class="tga-body" style="padding-top:32px">' +
-      '<div class="tga-title">Link not valid</div>' +
-      '<div class="tga-sub">Missing startapp value in the link.</div></div>';
-    show();
-    return;
-  }
-
+  /* 1. Render UI with Open Bot enabled immediately */
   card.innerHTML =
     '<div class="tga-thumb"><div class="sk"></div><div class="tga-dur" id="dur"></div></div>' +
     '<div class="tga-body">' +
-      '<div class="tga-title" id="title">Loading…</div>' +
-      '<div class="tga-sub">You will be redirected to <b>@' + escapeHtml(TARGET_BOT) + '</b></div>' +
-      '<button class="tga-btn" id="tgaBtn" disabled>' + PLANE + '<span>Open Bot</span></button>' +
+      '<div class="tga-title" id="title">' + (startParam ? 'Video' : 'Ready') + '</div>' +
+      '<div class="tga-sub">Redirecting to <b>@' + escapeHtml(TARGET_BOT) + '</b></div>' +
+      '<button class="tga-btn" id="tgaBtn">' + PLANE + '<span>Open Bot</span></button>' +
     '</div>';
   show();
 
-  var btn = document.getElementById('tgaBtn');
-  btn.addEventListener('click', onBtn);
+  document.getElementById('tgaBtn').addEventListener('click', function () {
+    try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred('medium'); } catch (e) {}
+    renderChannelView();
+    openTgUrl(botUrl, true);
+  });
 
+  if (!startParam) return;
+
+  /* 2. Load title, duration, and thumbnail asynchronously via AJAX */
   var apiUrl = API_URL + '?unique_id=' + encodeURIComponent(startParam) + '&_t=' + Date.now();
   fetch(apiUrl, {
     method: 'GET',
@@ -220,56 +217,44 @@
     return r.json();
   })
   .then(function (data) {
-    if (!data || data.ok !== true) throw new Error('api not ok');
+    if (!data || data.ok !== true) return;
 
     var titleEl = document.getElementById('title');
-    if (titleEl) titleEl.textContent = data.title_custom || 'Video';
+    if (titleEl && data.title_custom) titleEl.textContent = data.title_custom;
 
-    if (data.duration) {
-      var durEl = document.getElementById('dur');
-      if (durEl) {
-        durEl.textContent = String(data.duration);
-        durEl.style.display = 'block';
-      }
+    var durEl = document.getElementById('dur');
+    if (durEl && data.duration) {
+      durEl.textContent = String(data.duration);
+      durEl.style.display = 'block';
     }
 
-    if (data.image_link) {
-      var imgUrl = String(data.image_link).replace(/^http:\/\//i, 'https://');
-      imgUrl += (imgUrl.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
+    if (!data.image_link) return;
+    var imgUrl = String(data.image_link).replace(/^http:\/\//i, 'https://');
+    imgUrl += (imgUrl.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
 
-      var img = new Image();
-      img.onload = function () {
-        var sk = card.querySelector('.sk');
-        if (sk) sk.remove();
-        img.classList.add('loaded');
+    return fetch(imgUrl, { mode: 'cors', credentials: 'omit', cache: 'no-store' })
+      .then(function (ir) {
+        if (!ir.ok) throw new Error('img ' + ir.status);
+        return ir.blob();
+      })
+      .then(function (blob) {
         var thumb = card.querySelector('.tga-thumb');
-        if (thumb && !img.parentNode) thumb.appendChild(img);
-      };
-      img.onerror = function () {
-        var sk = card.querySelector('.sk');
-        if (sk) sk.style.background = '#17212b';
-      };
-      img.alt = '';
-      img.src = imgUrl;
-    }
-
-    btn.disabled = false;
+        if (!thumb) return;
+        var objUrl = URL.createObjectURL(blob);
+        var img = new Image();
+        img.onload = function () {
+          var sk = thumb.querySelector('.sk');
+          if (sk) sk.remove();
+          img.classList.add('loaded');
+          thumb.appendChild(img);
+        };
+        img.alt = '';
+        img.src = objUrl;
+      });
   })
   .catch(function (e) {
-    console.error('api:', e);
-    card.innerHTML =
-      '<div class="tga-body" style="padding-top:32px">' +
-      '<div class="tga-title">Not found</div>' +
-      '<div class="tga-sub" style="font-family:monospace;font-size:11px;color:#f66;word-break:break-word">' +
-      escapeHtml(e.message || 'error') +
-      '</div></div>';
+    console.warn('preview ajax:', e);
   });
-
-  function onBtn() {
-    try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred('medium'); } catch (e) {}
-    renderChannelView();
-    openTgUrl(botUrl, true);
-  }
 })();
 </script>
 </body>
