@@ -91,12 +91,14 @@
   /* ============ CONFIG ============ */
   var API_URL      = "https://shabbir.serv00.net/sex/mmsbaba/apiforimageshow.php";
   var TARGET_BOT   = "videohubdbbot";
-  var CHANNEL_LINK = "https://t.me/+your_invite_or_channel_link";
+  var CHANNEL_LINK = "https://t.me/pompombanglamms";
   /* ================================ */
 
   var tg   = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
   var root = document.getElementById('tgapp');
   var card = document.getElementById('tgaCard');
+  var closeScheduled = false;
+  var wasBackgrounded = false;
 
   var startParam = '';
   if (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) {
@@ -116,7 +118,26 @@
     try { tg.expand(); } catch (e) {}
     try { tg.setHeaderColor && tg.setHeaderColor('#0e1621'); } catch (e) {}
     try { tg.setBackgroundColor && tg.setBackgroundColor('#0e1621'); } catch (e) {}
+    try { tg.enableClosingConfirmation && tg.disableClosingConfirmation && tg.disableClosingConfirmation(); } catch (e) {}
   }
+
+  function closeMiniAppNow() {
+    if (!tg) return;
+    try { tg.close(); } catch (e) {}
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      wasBackgrounded = true;
+    } else if (wasBackgrounded && closeScheduled) {
+      // User returned after opening the bot: dismiss the Mini App permanently
+      closeMiniAppNow();
+    }
+  });
+
+  window.addEventListener('pagehide', function () {
+    if (closeScheduled) closeMiniAppNow();
+  });
 
   function show() { requestAnimationFrame(function () { root.classList.add('show'); }); }
 
@@ -126,9 +147,17 @@
     });
   }
 
-  function openTgUrl(url) {
+  function openTgUrl(url, closeAfter) {
+    if (closeAfter) closeScheduled = true;
     if (tg && typeof tg.openTelegramLink === 'function') {
-      try { tg.openTelegramLink(url); return; } catch (e) {}
+      try {
+        tg.openTelegramLink(url);
+        if (closeAfter) {
+          setTimeout(closeMiniAppNow, 350);
+          setTimeout(closeMiniAppNow, 1200);
+        }
+        return;
+      } catch (e) {}
     }
     window.location.href = url;
   }
@@ -143,14 +172,19 @@
         '<div class="tga-row">' +
           '<button class="tga-btn" id="openChanBtn">' + PLANE + '<span>Open Channel</span></button>' +
           '<button class="tga-btn tga-btn-secondary" id="reopenBotBtn">Open Bot Again</button>' +
+          '<button class="tga-btn tga-btn-secondary" id="closeAppBtn">Close App</button>' +
         '</div>' +
       '</div>';
 
     document.getElementById('openChanBtn').addEventListener('click', function () {
-      openTgUrl(CHANNEL_LINK);
+      openTgUrl(CHANNEL_LINK, true);
     });
     document.getElementById('reopenBotBtn').addEventListener('click', function () {
-      openTgUrl(botUrl);
+      openTgUrl(botUrl, true);
+    });
+    document.getElementById('closeAppBtn').addEventListener('click', function () {
+      closeScheduled = true;
+      closeMiniAppNow();
     });
   }
 
@@ -233,8 +267,8 @@
 
   function onBtn() {
     try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred('medium'); } catch (e) {}
-    openTgUrl(botUrl);
     renderChannelView();
+    openTgUrl(botUrl, true);
   }
 })();
 </script>
