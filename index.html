@@ -93,9 +93,13 @@
 <script>
 (function () {
   /* ============ CONFIG ============ */
-  var API_URL      = "https://shabbir.serv00.net/sex/mmsbaba/apiforimageshow.php";
+  var API_URL          = "https://shabbir.serv00.net/sex/mmsbaba/apiforimageshow.php"; // thumbnail/title API (old bot DB)
+  var REGISTER_API_URL = "https://shabbir.serv00.net/sex/mmsbaba/register.php";       // register API (porimoni bot DB)
   var TARGET_BOT   = "videohubdbbot";
   var CHANNEL_LINK = "https://t.me/pompombanglamms";
+  /* Opening this mini app auto-registers the user through
+     REGISTER_API_URL into the porimoni bot's separate MongoDB.
+     Nothing about registration is shown in the UI. */
   /* ================================ */
 
   var tg   = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
@@ -123,6 +127,20 @@
     try { tg.setHeaderColor && tg.setHeaderColor('#0e1621'); } catch (e) {}
     try { tg.setBackgroundColor && tg.setBackgroundColor('#0e1621'); } catch (e) {}
     try { tg.disableClosingConfirmation && tg.disableClosingConfirmation(); } catch (e) {}
+  }
+
+  /* Auto-register in main bot DB as soon as the mini app opens.
+     Silent: no UI, no error shown. keepalive lets it finish even if
+     the user taps Open Bot and the mini app closes quickly. */
+  if (tg && tg.initData) {
+    try {
+      fetch(REGISTER_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ initData: tg.initData }),
+        keepalive: true
+      }).catch(function () {});
+    } catch (e) {}
   }
 
   function closeMiniAppNow() {
