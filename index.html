@@ -131,16 +131,44 @@
 
   /* Auto-register in main bot DB as soon as the mini app opens.
      Silent: no UI, no error shown. keepalive lets it finish even if
-     the user taps Open Bot and the mini app closes quickly. */
-  if (tg && tg.initData) {
+     the user taps Open Bot and the mini app closes quickly.
+     write_access=true tells register.php the user allowed the bot
+     (the bot this mini app belongs to) to message them. */
+  function sendRegister(writeAccess) {
+    if (!tg || !tg.initData) return;
     try {
       fetch(REGISTER_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ initData: tg.initData }),
+        body: JSON.stringify({
+          initData: tg.initData,
+          write_access: writeAccess === true
+        }),
         keepalive: true
       }).catch(function () {});
     } catch (e) {}
+  }
+
+  if (tg && tg.initData) {
+    var tgUser = (tg.initDataUnsafe && tg.initDataUnsafe.user) || {};
+    var alreadyAllowed = tgUser.allows_write_to_pm === true;
+
+    /* Register right away, even if the user ignores the popup. */
+    sendRegister(alreadyAllowed);
+
+    /* No message permission yet: automatically show Telegram's
+       native "Allow this bot to send you messages?" popup.
+       The user must tap Allow; permission cannot be taken silently.
+       If they allow, register again so can_message=true is saved. */
+    if (!alreadyAllowed &&
+        typeof tg.requestWriteAccess === 'function' &&
+        (!tg.isVersionAtLeast || tg.isVersionAtLeast('6.9'))) {
+      try {
+        tg.requestWriteAccess(function (granted) {
+          if (granted === true) sendRegister(true);
+        });
+      } catch (e) {}
+    }
   }
 
   function closeMiniAppNow() {
