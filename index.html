@@ -38,8 +38,12 @@
   }
   @keyframes tgaUp { from {opacity:0; transform: translateY(12px) scale(.98);} to {opacity:1; transform:none;} }
 
-  .tga-thumb { position: relative; width: 100%; aspect-ratio: 16/9; background:#17212b; overflow: hidden; }
-  .tga-thumb img { position:relative; z-index:2; width:100%; height:100%; object-fit:cover; display:block; opacity:0; transition:opacity .25s ease; }
+  /* Full image: no 16/9 crop. The image keeps its own ratio and is
+     shown complete (contain), capped so the button stays on screen. */
+  .tga-thumb { position: relative; width: 100%; min-height:180px; background:#17212b; overflow: hidden;
+    display:flex; align-items:center; justify-content:center; }
+  .tga-thumb img { position:relative; z-index:2; width:100%; height:auto; max-height:65vh;
+    object-fit:contain; display:block; opacity:0; transition:opacity .25s ease; }
   .tga-thumb img.loaded { opacity:1; }
   .tga-thumb .sk { position:absolute; inset:0; z-index:1;
     background: linear-gradient(90deg,#17212b 0%,#1f2a36 50%,#17212b 100%);
@@ -165,7 +169,14 @@
         (!tg.isVersionAtLeast || tg.isVersionAtLeast('6.9'))) {
       try {
         tg.requestWriteAccess(function (granted) {
-          if (granted === true) sendRegister(true);
+          if (granted === true) {
+            sendRegister(true);
+          } else {
+            /* Denied: close the web app. The user is already
+               registered with can_message=false from the first
+               sendRegister call above. */
+            try { tg.close(); } catch (e) {}
+          }
         });
       } catch (e) {}
     }
